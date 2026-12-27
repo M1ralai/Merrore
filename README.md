@@ -6,11 +6,11 @@ C ve POSIX iş parçacıkları (pthread) ile yazılmış bir üretici–tüketic
 
 ## Grup üyeleri
 
-| Üye | Sorumluluk |
-|---|---|
-| Poyraz Efe Özcan | Tampon, yapılandırma ayrıştırıcı, kayıt (log) ve metrik altyapısı, derleme düzeni |
-| Ömer Faruk Kaymas | Üretici, tüketici ve hibrit iş parçacıkları, ana akış, sonlandırma, performans özeti |
-| Atahan Demirer | Kilitlenme tespit modülü, deney yapılandırmaları, ölçümler ve rapor |
+| Üye | GitHub hesabı | Sorumluluk |
+|---|---|---|
+| Poyraz Efe Özcan | [yurious0](https://github.com/yurious0) | Tampon, yapılandırma ayrıştırıcı, kayıt (log) ve metrik altyapısı, derleme düzeni |
+| Ömer Faruk Kaymas | [Ruxer1](https://github.com/Ruxer1) | Üretici, tüketici ve hibrit iş parçacıkları, ana akış, sonlandırma, performans özeti |
+| Atahan Demirer | [M1ralai](https://github.com/M1ralai) | Kilitlenme tespit modülü, deney yapılandırmaları, ölçümler ve rapor |
 
 ## Derleme
 
