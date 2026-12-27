@@ -529,6 +529,19 @@ static int parse_colon_line(char *line, SystemConfig *cfg) {
     return 0;
 }
 
+/* Tampon, tanımlı iş parçacıklarından en az biri tarafından kullanılıyor mu? */
+static int is_buffer_used(const SystemConfig *cfg, BufferId id) {
+    size_t i;
+
+    for (i = 0; i < cfg->thread_count; i++) {
+        if (cfg->threads[i].input_buffer == id || cfg->threads[i].output_buffer == id) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
 int config_parse(const char *filepath, SystemConfig *cfg) {
     FILE *fp;
     char line_buf[512];
@@ -573,6 +586,16 @@ int config_parse(const char *filepath, SystemConfig *cfg) {
     }
 
     fclose(fp);
+
+    /* Yalnızca bir tamponla çalışan deneylerde (ör. sadece A[6]) diğeri dosyada
+     * verilmeyebilir. Hiçbir iş parçacığı kullanmıyorsa bu hata sayılmaz: tampon,
+     * simülasyon boyunca boş kalacak 1 yuvayla oluşturulur */
+    if (cfg->buffer_a_size == 0 && !is_buffer_used(cfg, BUFFER_A)) {
+        cfg->buffer_a_size = 1;
+    }
+    if (cfg->buffer_b_size == 0 && !is_buffer_used(cfg, BUFFER_B)) {
+        cfg->buffer_b_size = 1;
+    }
 
     /* Zorunlu sistem parametrelerinin bütünlüğünü doğrula */
     if (cfg->buffer_a_size <= 0 || cfg->buffer_b_size <= 0 || cfg->duration_sec <= 0) {

@@ -1,0 +1,581 @@
+% ============================================================================
+% Sakarya Üniversitesi - İşletim Sistemleri Dönem Projesi - Teknik Rapor
+% Derleme (docs/ klasöründe, iki kez): pdflatex REPORT.tex
+% Ekran görüntüleri docs/screenshots klasöründedir.
+% ============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[turkish,shorthands=off]{babel}
+\usepackage[a4paper,margin=2.0cm,top=2.15cm,bottom=1.9cm,headheight=14pt,headsep=0.55cm,footskip=0.9cm]{geometry}
+\usepackage{microtype}
+\usepackage{array,booktabs,tabularx}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={Çoklu İş Parçacıklı Üretici--Tüketici Simülasyonu ve Kilitlenme Tespit Sistemi},
+  pdfauthor={Atahan Demirer, Poyraz Efe Özcan, Ömer Faruk Kaymas}
+}
+
+\definecolor{vurgu}{HTML}{0F4A96}
+\definecolor{mavi}{HTML}{257DE0}
+\definecolor{turuncu}{HTML}{F47230}
+\definecolor{acikgri}{HTML}{E3E3E3}
+\definecolor{ikincil}{HTML}{666666}
+
+\titleformat{\section}{\Large\bfseries\color{vurgu}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.9ex plus .5ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.4ex plus .4ex minus .2ex}{0.4ex plus .1ex}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlist{topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.6em}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\captionsetup[table]{position=above}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{7pt plus 2pt minus 1pt}
+\renewcommand{\arraystretch}{1.05}
+% Tablo ve şekiller sayfalarda boşluk bırakmadan metinle birlikte yerleşsin
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.95}
+\renewcommand{\textfraction}{0.04}
+\renewcommand{\floatpagefraction}{0.92}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{4}
+\setcounter{totalnumber}{6}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ikincil}Üretici--Tüketici Simülasyonu ve Kilitlenme Tespiti}
+\fancyhead[R]{\small\color{ikincil}Dönem Projesi Teknik Raporu}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\widowpenalty=10000
+\clubpenalty=10000
+% Bir liste, kendisini tanıtan cümleden ayrı sayfaya düşmesin
+\makeatletter\@beginparpenalty=10000\makeatother
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% KAPAK
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+\centering
+{\large T.C.\par}
+\vspace{0.3em}
+{\Large\bfseries SAKARYA ÜNİVERSİTESİ\par}
+\vspace{5.2cm}
+{\large DÖNEM PROJESİ TEKNİK RAPORU\par}
+\vspace{1.2cm}
+{\color{vurgu}\rule{0.86\textwidth}{1pt}\par}
+\vspace{0.7cm}
+{\LARGE\bfseries Çoklu İş Parçacıklı\\[0.35em] Üretici--Tüketici Simülasyonu\\[0.35em] ve Kilitlenme Tespit Sistemi\par}
+\vspace{0.6cm}
+{\color{vurgu}\rule{0.86\textwidth}{1pt}\par}
+\vspace{2.2cm}
+{\bfseries Hazırlayanlar\par}
+\vspace{0.6em}
+\begin{tabular}{l@{\hspace{2.2em}}l}
+Atahan Demirer     & B241210046 \\
+Poyraz Efe Özcan   & B241210073 \\
+Ömer Faruk Kaymas  & B241210013 \\
+\end{tabular}
+\par
+\vfill
+{\large Aralık 2026\par}
+\end{titlepage}
+\setcounter{page}{2}
+
+% ---------------------------------------------------------------------------
+\section{Giriş}
+% ---------------------------------------------------------------------------
+Üretici--tüketici problemi, sınırlı kapasiteli bir tamponu paylaşan iş parçacıklarının (thread) veriyi bozmadan ve birbirini sonsuza kadar bekletmeden çalışmasını konu alır. Üretici dolu tampona yazamaz, tüketici boş tampondan okuyamaz; tampon üzerindeki değişiklikleri de aynı anda yalnızca bir iş parçacığı yapabilir. Yazdırma kuyrukları ve borular (pipe) bunun işletim sistemlerindeki örnekleridir~\cite{silberschatz}.
+
+Bu projede problem, C dili ve POSIX iş parçacıkları (pthread)~\cite{posix} kullanılarak Linux üzerinde çalışan, yapılandırılabilir bir simülasyon olarak gerçekleştirilmiştir. Sistemde A ve B adlı iki tampon ile üç tür iş parçacığı bulunur: rastgele tamsayı üretip tampona yazan \emph{üretici}, tampondan aldığı öğeyi işleyen \emph{tüketici} ve bir tampondan aldığı öğeyi işleyip diğerine yazan \emph{hibrit}. Tampon boyutları, bağlantılar ve süreler bir metin dosyasından okunur; böylece bütün deneyler program değiştirilmeden çalıştırılabilir.
+
+Çalışmanın iki amacı vardır. Birincisi, farklı yükler altında verimi (throughput), bekleme ve bloke olma sürelerini ölçerek darboğazın nerede oluştuğunu göstermektir. İkincisi, çalışma sırasında ortaya çıkan kilitlenmeleri (deadlock) otomatik olarak tespit etmektir. Bunun için arka planda çalışan bir izleyici, hangi iş parçacığının hangi kaynağı tuttuğunu ve hangisini beklediğini bir bekleme grafiği (wait-for graph) üzerinde izler. Grup içindeki görev dağılımı Tablo~\ref{tab:gorev}'de verilmiştir.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Görev dağılımı}\label{tab:gorev}
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Üye} & \textbf{Sorumluluk} \\
+\midrule
+Poyraz Efe Özcan  & Tampon, yapılandırma ayrıştırıcı, kayıt (log) ve metrik altyapısı, derleme düzeni \\
+Ömer Faruk Kaymas & Üretici, tüketici ve hibrit iş parçacıkları, ana akış, sonlandırma, performans özeti \\
+Atahan Demirer    & Kilitlenme tespit modülü, deney yapılandırmaları, ölçümler ve rapor \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Tasarım Yaklaşımı}
+% ---------------------------------------------------------------------------
+\subsection{Genel yapı}
+Sistem, her biri tek bir işten sorumlu modüllere ayrılmıştır (Şekil~\ref{fig:mimari}). Yapılandırma ayrıştırıcı deney dosyasını okuyup doğrular; hatalı ya da eksik bir dosyada simülasyon hiç başlamaz. Ana akış tamponları, iş parçacıklarını ve izleyiciyi başlatır, süreyi takip eder ve kapanışı yönetir. Kayıt modülü bütün olayları zaman damgasıyla tek bir akışa yazar, metrik modülü sayaçları ve bekleme sürelerini toplar.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  font=\small, >={Stealth[length=2.2mm]},
+  kutu/.style={draw=black!65, rounded corners=2pt, minimum height=7.5mm, minimum width=26mm, align=center, fill=white},
+  tampon/.style={kutu, fill=mavi!14, draw=mavi!80!black},
+  izl/.style={kutu, fill=turuncu!16, draw=turuncu!85!black},
+  ok/.style={->, line width=0.6pt, draw=black!75},
+  etiket/.style={font=\footnotesize, text=black!75, align=center}
+]
+\node[kutu] (dosya) at (-5.2,3.3) {Deney dosyası};
+\node[kutu] (ayr)   at (0,3.3)    {Yapılandırma\\ayrıştırıcı};
+\node[kutu] (ana)   at (5.2,3.3)  {Ana akış};
+\draw[ok] (dosya) -- (ayr);
+\draw[ok] (ayr) -- (ana);
+
+\node[kutu]   (ur)  at (-5.2,0)   {Üreticiler};
+\node[tampon] (A)   at (0,1.3)   {Tampon A};
+\node[kutu]   (hib) at (0,0)      {Hibritler};
+\node[tampon] (B)   at (0,-1.3)  {Tampon B};
+\node[kutu]   (tuk) at (5.2,0)    {Tüketiciler};
+\draw[ok] (ur.east) -- (A.west);
+\draw[ok] (ur.east) -- (B.west);
+\draw[ok] (A.east) -- (tuk.west);
+\draw[ok] (B.east) -- (tuk.west);
+\draw[ok,<->] (A) -- (hib);
+\draw[ok,<->] (hib) -- (B);
+
+\node[draw=black!45, dashed, rounded corners=3pt, inner xsep=4mm, inner ysep=2mm, fit=(ur)(A)(B)(tuk)] (cer) {};
+\draw[ok] (ana.south) -- node[etiket,right] {başlatır, durdurur} (ana.south |- cer.north);
+
+\node[izl]  (izleyici) at (-3.4,-3.2) {Kilitlenme izleyicisi};
+\node[kutu] (kayit)    at (3.4,-3.2)  {Kayıt ve metrikler};
+\draw[ok] (izleyici.north |- cer.south) -- node[etiket,left] {tutma ve bekleme\\bildirimleri} (izleyici.north);
+\draw[ok] (kayit.north |- cer.south) -- node[etiket,right] {olaylar, sayaçlar,\\süreler} (kayit.north);
+\draw[ok] (izleyici) -- node[etiket,below] {uyarılar} (kayit);
+\end{tikzpicture}
+\caption{Sistemin modülleri ve aralarındaki veri akışı}\label{fig:mimari}
+\end{figure}
+
+Tasarımda üç ilke gözetilmiştir:
+\begin{itemize}
+\item \textbf{Deney tanımı programdan ayrıdır.} Yeni bir senaryo için yalnızca yeni bir yapılandırma dosyası yazmak yeterlidir.
+\item \textbf{Senkronizasyon tek yerde toplanmıştır.} Bütün semafor ve kilit işlemleri ortak yardımcılar üzerinden yapılır. Süre ölçümü, kayıt ve kilitlenme bildirimi böylece her iş parçacığı türü için aynı noktada gerçekleşir.
+\item \textbf{Hiçbir bekleme sınırsız değildir.} Beklemeler kısa dilimlerle yapılır, bu sayede kilitlenmiş bir sistem bile düzenli biçimde kapatılabilir.
+\end{itemize}
+
+\subsection{Süre yönetimi ve güvenli sonlandırma}
+Süre dolduğunda ya da kullanıcı programı kestiğinde ortak bir durdurma bayrağı kalkar. Semafor ve kilit beklemeleri en fazla 100~ms'lik dilimlerle yapılır, her dilimin sonunda bu bayrak kontrol edilir. Duran iş parçacığı elindeki kilidi ve ayırdığı yuvaları geri verir; ana akış, bütün iş parçacıkları bittikten sonra özet tabloları yazar. Sistem tamamen kilitlenmiş olsa bile program, süre dolduktan sonra yaklaşık 0,1~saniye içinde kapanır.
+
+% ---------------------------------------------------------------------------
+\section{Senkronizasyon Tasarımı}
+% ---------------------------------------------------------------------------
+\subsection{Paylaşılan veriler ve koruma}
+Her tampon; dairesel bir dizi, yazma ve okuma konumları ile eleman sayısından oluşur. Bu alanları bir kilit (mutex) korur; doluluk ve boşluk ise iki sayan semaforla izlenir (Tablo~\ref{tab:araclar}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Kullanılan senkronizasyon araçları}\label{tab:araclar}
+\begin{tabularx}{\textwidth}{@{}l>{\hsize=1.08\hsize}Y>{\hsize=0.92\hsize}Y@{}}
+\toprule
+\textbf{Araç} & \textbf{Görevi} & \textbf{Önlediği sorun} \\
+\midrule
+Tampon kilidi       & Diziye ve konumlara tek tek erişim & Bozuk konum ve eleman sayısı \\
+Boş yuva semaforu   & Boş yuvaları sayar, yer yoksa bekletir & Dolu tampona yazma \\
+Dolu yuva semaforu  & Dolu yuvaları sayar, veri yoksa bekletir & Boş tampondan okuma \\
+Metrik ve kayıt kilitleri & Ortak sayaçları ve çıktı akışını korur & Kaybolan güncelleme, karışan satır \\
+İzleyici tablosu kilidi & Tutma ve bekleme kayıtlarını korur & Tutarsız bekleme grafiği \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{İşlem sırası}
+Yazan iş parçacığı önce boş yuva semaforunu bekler, sonra kilidi alır; öğeyi yazar, kilidi bırakır ve dolu yuva semaforunu artırır. Okuyan iş parçacığı aynı sırayı ters semaforlarla izler. Bu düzenin iki önemli yönü vardır:
+\begin{itemize}
+\item \textbf{Semafor, kilitten önce beklenir.} Tersi yapılsaydı iş parçacığı kilidi elinde tutarak uyur, karşı taraf kilide giremediği için yuva hiç açılmaz ve sistem tek tamponla bile kilitlenirdi.
+\item \textbf{Öğe kilit dışında işlenir.} Kilit yalnızca dizi güncellenirken ve bir kayıt satırı yazılırken tutulur. Bu yüzden 10--100~ms süren işlemler diğer iş parçacıklarını durdurmaz.
+\end{itemize}
+
+\subsection{Hibrit iş parçacıkları}
+Hibrit, iki tamponu birden kullandığı için kilitlenme riskinin kaynağıdır. İki çalışma biçimi vardır:
+
+\textbf{Normal mod.} Hibrit önce girişten bir dolu yuva, çıkıştan bir boş yuva ayırır. Ardından giriş kilidini alıp öğeyi çeker ve kilidi bırakır, öğeyi kilitsiz işler, son olarak çıkış kilidini alıp sonucu yazar. Aynı anda iki kilit hiç tutulmadığı için kilitler üzerinde ``tut ve bekle'' durumu oluşmaz.
+
+\textbf{Kilitlenme modu.} Kilitlenmeyi gözlemlemek için kullanılan bu mod bilinçli olarak hatalıdır: hibrit, giriş kilidini bırakmadan öğeyi işler (en az 100~ms) ve kilit elindeyken çıkış tamponunun kilidini ister. A'dan B'ye çalışan hibrit kilitleri önce A sonra B, ters yönde çalışan ise önce B sonra A sırasıyla alır.
+
+\subsection{Doğruluğun sınanması}
+Senkronizasyonun doğruluğu iki yolla sınanmıştır. Birincisi öğe korunumudur: deneylerdeki 70 koşuda tamponlara eklenen 977.022 öğenin her biri ya alınmış ya da kapanışta tamponda kalmıştır. İkincisi veri yarışı ve bellek hatası denetimidir (AddressSanitizer, ThreadSanitizer, \mbox{UndefinedBehaviorSanitizer}). Bütün deneylerin 4~saniyelik kısa sürümleri bu denetim altında da hatasız çalışmıştır.
+
+% ---------------------------------------------------------------------------
+\section{Kilitlenme Tespit Yöntemi}
+% ---------------------------------------------------------------------------
+İzleyici üç durumu tespit eder: döngüsel bekleme (Bölüm~\ref{sec:tarama}), bloke olmuş iş parçacıkları (Bölüm~\ref{sec:tarama} ve~\ref{sec:uzun}) ve kaynak çekişmesi (Bölüm~\ref{sec:cekisme}).
+
+\subsection{Kilitlenmenin koşulları}
+Kilitlenme ancak dört koşul aynı anda sağlanırsa oluşur~\cite{coffman}. Tablo~\ref{tab:coffman} bu koşulların sistemdeki karşılığını gösterir.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Kilitlenme koşulları ve kilitlenme modundaki karşılıkları}\label{tab:coffman}
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Koşul} & \textbf{Sistemdeki karşılığı} \\
+\midrule
+Karşılıklı dışlama & Bir tampon kilidi aynı anda tek iş parçacığında bulunabilir. \\
+Tut ve bekle       & Hibrit, giriş kilidi elindeyken çıkış kilidini ister. \\
+Geri alınamama     & Kilidi yalnızca onu tutan iş parçacığı bırakabilir. \\
+Döngüsel bekleme   & Zıt yönlü iki hibrit, birbirinin tuttuğu kilidi bekler. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Bekleme grafiği}
+Grafiğin düğümleri iş parçacıklarıdır. X'ten Y'ye giden kenar ``X'in beklediği kaynağı Y serbest bırakabilir'' anlamına gelir. Kilidin tek sahibi olduğundan kilit bekleyen düğümden tek kenar çıkar. Semaforu ise birden çok iş parçacığı artırabilir: veri bekleyen bir tüketici, o tampona yazan bütün iş parçacıklarına bağlanır. Şekil~\ref{fig:graf}, Deney~3'te ölçülen ve Şekil~\ref{fig:terminal}'te görülen kilitlenmeyi gösterir.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  font=\small, >={Stealth[length=2.2mm]},
+  dugum/.style={draw=black!65, rounded corners=9pt, minimum height=8.5mm, minimum width=17mm, align=center, fill=white},
+  kilitli/.style={dugum, fill=turuncu!20, draw=turuncu!85!black, line width=0.9pt},
+  kenar/.style={->, line width=0.6pt, draw=black!70},
+  dongu/.style={->, line width=1.5pt, draw=turuncu!90!black},
+  semkenar/.style={kenar, dashed},
+  etiket/.style={font=\footnotesize, text=black!80}
+]
+\node[kilitli] (c3) at (-2.7,0) {C3};
+\node[kilitli] (c4) at (2.7,0)  {C4};
+\node[dugum]   (pa) at (-6.6,0) {P1, P2};
+\node[dugum]   (pb) at (6.6,0)  {P3, P4};
+\node[dugum]   (ca) at (0,1.75)  {C1, C5};
+\node[dugum]   (cb) at (0,-1.75) {C2};
+\draw[dongu] (c3.north east) to[bend left=22] node[etiket,below=1pt] {B kilidi} (c4.north west);
+\draw[dongu] (c4.south west) to[bend left=22] node[etiket,above=1pt] {A kilidi} (c3.south east);
+\draw[kenar] (pa) -- node[etiket,above] {A kilidi} (c3);
+\draw[kenar] (pb) -- node[etiket,above] {B kilidi} (c4);
+\draw[semkenar] (ca.west) -- node[etiket,above,sloped] {A'da veri} (pa.north east);
+\draw[semkenar] (ca.east) -- node[etiket,above,sloped] {A'da veri} (c4.north);
+\draw[semkenar] (cb.east) -- node[etiket,below,sloped] {B'de veri} (pb.south west);
+\draw[semkenar] (cb.west) -- node[etiket,below,sloped] {B'de veri} (c3.south);
+\end{tikzpicture}
+\caption{Deney 3'teki kilitlenmenin bekleme grafiği. Etiketler beklenen kaynağı, kalın kenarlar döngüyü, kesikli kenarlar semafor beklemelerini gösterir. C3 ve C4 döngüdedir, diğerleri onlar yüzünden durmuştur.}\label{fig:graf}
+\end{figure}
+
+\subsection{Bilginin toplanması}
+İş parçacıkları dört olayı bildirir: bekleme başladı, kaynak alındı, bekleme iptal edildi, kilit bırakılıyor. Bu kayıtlar ayrı bir tabloda tutulur ve izleyici tampon kilitlerini hiç kullanmaz. Bu ayrım önemlidir: ana akışın saniyelik durum satırları, doluluğu okumak için tampon kilidine ihtiyaç duyduğundan kilitlenme anında kesilir; izleyici ise raporlamayı sürdürür.
+
+\subsection{Tarama adımları}\label{sec:tarama}
+İzleyici her 500~ms'de bir şu adımları uygular:
+\begin{enumerate}
+\item \textbf{Kopyalama.} Tablonun kopyası alınır; analiz sırasında iş parçacıkları bekletilmez.
+\item \textbf{İndirgeme.} Beklemeyen iş parçacıkları ile beklediği semafor artırılmış olanlar ilerleyebilir kabul edilir. Beklenen kaynağı bırakabilecek en az bir iş parçacığı ilerleyebiliyorsa bekleyen de ilerleyebilir sayılır ve grafikten çıkarılır. Çıkarılacak düğüm kalmadığında geride yalnızca gerçekten kilitli olanlar bulunur~\cite{holt}.
+\item \textbf{Döngü arama.} Kalan düğümlerde kenarlar izlenerek döngüsel bekleme aranır.
+\item \textbf{Doğrulama.} Döngü, art arda iki taramada aynı beklemelerle görülürse kesinleşir.
+\item \textbf{Raporlama.} Döngü, üyelerinin tuttuğu ve beklediği kaynaklar, oluşma ve tespit anı ile etkilenen diğer iş parçacıkları zaman damgasıyla kaydedilir. Kilitlenme sayacı bir artırılır.
+\end{enumerate}
+İndirgeme adımı semaforlar nedeniyle gereklidir. Yalnızca kilitlerden oluşan bir grafikte döngü, kilitlenme demektir. Semaforda ise döngünün dışındaki bir iş parçacığı da beklemeyi sona erdirebilir; bu yüzden döngü görmek tek başına yeterli değildir.
+
+\subsection{Uzun süreli bloke olma}\label{sec:uzun}
+Her tıkanıklık döngü oluşturmaz. Örneğin hiç üreticisi olmayan bir tamponu bekleyen tüketiciler sonsuza kadar durur, ama grafikte döngü yoktur. Bu nedenle ikinci bir kural eklenmiştir: beklenen bir kilit 2~saniye boyunca el değiştirmezse ya da 2~saniyedir beklenen bir semaforu artırabilecek hiç kimse kalmamışsa olay ``uzun süreli bloke'' olarak kaydedilir ve aynı sayacı artırır.
+
+\subsection{Kaynak çekişmesi}\label{sec:cekisme}
+İki tamponun kilitleri ile boş ve dolu yuvaları, paylaşılan altı kaynağı oluşturur. İzleyici her kaynağın kaç kez, aynı anda en çok kaç iş parçacığı tarafından ve en uzun ne kadar beklendiğini tutar, program bitince listeler. Kilitlenme anında ise hangi kaynağı kimlerin beklediğini ve kilitlerin sahibini yazar. Çekişmenin yoğunlaştığı kaynak aynı zamanda darboğazı da gösterir (Bölüm~\ref{sec:d4}).
+
+\subsection{Yanlış alarmların önlenmesi}
+\begin{itemize}
+\item \textbf{Geçici görüntüler.} Semafor artırıldıktan sonra bekleyenin uyanması zaman alır, bu arada sahte bir döngü görülebilir. Bu yüzden semaforun değeri de okunur: sıfırdan büyükse bekleyen kilitli sayılmaz. Ayrıca aynı beklemenin iki ardışık taramada görülmesi aranır.
+\item \textbf{Olağan bekleme.} Yavaş gelen veriyi beklemek kilitlenme değildir. Üreticiler çalıştığı sürece boş tamponu bekleyen tüketiciler, bekleme ne kadar uzarsa uzasın sayılmaz.
+\item \textbf{Kapanış.} Süre dolduktan sonra iş parçacıkları beklemelerini sırayla iptal eder. Bu sırada alınan yarım görüntü değerlendirilmez.
+\item \textbf{Tek sayım.} Süren bir kilitlenme yeniden sayılmaz; döngü yüzünden duran diğer iş parçacıkları ayrı birer kilitlenme olarak değil, etkilenenler olarak listelenir.
+\end{itemize}
+Döngü oluştuktan sonra tespit, tarama aralığı ve doğrulama nedeniyle 0,5 ile 1~saniye arasında gecikir. Yöntem kilitlenmeyi tespit eder ve raporlar, çözmeye çalışmaz.
+
+% ---------------------------------------------------------------------------
+\section{Deneyler}
+% ---------------------------------------------------------------------------
+\subsection{Ortam ve yöntem}
+Ölçümler, Apple M2 işlemcili bir bilgisayarda çalışan Ubuntu 24.04 kapsayıcısında (container; arm64, 8 sanal işlemci, GCC 13.3) alınmıştır. Her deney 60~saniye sürmüş ve üç kez tekrarlanmıştır; koşular aynı bilgisayarda eş zamanlı yürütülmüştür. Tablo~\ref{tab:deneyler} deneylerin yapılandırmasını verir.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Deney yapılandırmaları (parantez içindeki harfler bağlı olunan tampondur)}\label{tab:deneyler}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & & & & \textbf{İşlem süresi (ms)} & \textbf{Kapasite} \\
+\textbf{Deney} & \textbf{Üretici} & \textbf{Tüketici} & \textbf{Hibrit} & \textbf{üretici / diğerleri} & \textbf{A / B} \\
+\midrule
+1. Düşük yük    & 2 (A)  & 2 (A)  & --- & 10 / 10 & 6 / --- \\
+2. Yüksek yük   & 10 (A) & 10 (A) & --- & 10 / 10 & 20 / --- \\
+3. Kilitlenme   & 2 (A), 2 (B) & 2 (A), 1 (B) & 1 (A$\to$B), 1 (B$\to$A) & 10 / 10 & 5 / 5 \\
+4. Darboğaz     & 4 (A)  & 10 (A) & --- & 50 / 10 & 5 / --- \\
+5. Döngüsel bağımlılık & 2 (A) & 2 (A) & 2 (A$\to$B), 6 (B$\to$A) & 100 / 10 & 5 / 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablolardaki metrikler şöyledir. \emph{Verim} (throughput), sistemden saniyede çıkan (tüketilen) öğe sayısıdır. \emph{Bekleme süresi} yer ya da veri olmadığı için semaforda, \emph{bloke olma süresi} ise kilit başkasında olduğu için geçen süredir; ikisi de olay başına ortalamadır. \emph{Beklemenin zamandaki payı}, bu iki sürenin bütün iş parçacıklarının toplam çalışma süresine oranıdır. \emph{Kilitlenme sıklığı}, 60~saniyelik bir koşuda oluşan kilitlenme sayısıdır. \emph{Ortalama doluluk} saniyede bir alınan örneklerden hesaplanmıştır.
+
+İşlem süreleri uyku ile benzetilir ve işletim sisteminin zamanlayıcı gecikmesini de içerir: kayıtlardaki zaman damgalarına göre 10~ms'lik bir işlem gerçekte yaklaşık 11~ms sürer. Bu nedenle ölçülen hızlar, sürelerden hesaplanan ideal değerlerin biraz altında kalır (Bölüm~\ref{sec:darbogaz}).
+
+\subsection{Deney 1: Düşük yük}
+Bu deney, çekişmenin az olduğu temel durumu ölçer (Tablo~\ref{tab:d12}); üretim ve tüketim kapasitesi eşittir.
+
+\begin{table}[!htbp]
+\centering\small\setlength{\tabcolsep}{3.1pt}
+\caption{Deney 1 ve Deney 2 sonuçları}\label{tab:d12}
+\begin{tabular}{@{}lrrrr@{\hspace{11pt}}rrrr@{}}
+\toprule
+& \multicolumn{4}{c}{\textbf{Deney 1 (düşük yük)}} & \multicolumn{4}{c@{}}{\textbf{Deney 2 (yüksek yük)}} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+\textbf{Metrik} & \textbf{Koşu 1} & \textbf{Koşu 2} & \textbf{Koşu 3} & \textbf{Ort.} & \textbf{Koşu 1} & \textbf{Koşu 2} & \textbf{Koşu 3} & \textbf{Ort.} \\
+\midrule
+Üretilen öğe & 10.855 & 10.856 & 10.850 & \textbf{10.854} & 54.629 & 54.646 & 54.646 & \textbf{54.640} \\
+Tüketilen öğe & 10.851 & 10.852 & 10.846 & \textbf{10.850} & 54.612 & 54.628 & 54.628 & \textbf{54.623} \\
+Verim (öğe/sn) & 180,7 & 180,8 & 180,5 & \textbf{180,7} & 910,0 & 910,3 & 910,3 & \textbf{910,2} \\
+Ortalama bekleme süresi (ms) & 0,40 & 0,72 & 0,51 & \textbf{0,54} & 0,30 & 0,29 & 0,29 & \textbf{0,29} \\
+Bekleme sayısı & 577 & 495 & 433 & \textbf{502} & 2.495 & 2.204 & 1.857 & \textbf{2.185} \\
+Ortalama bloke olma süresi (ms) & 0,08 & 0,08 & 0,10 & \textbf{0,09} & 0,20 & 0,20 & 0,20 & \textbf{0,20} \\
+Bloke olma sayısı & 149 & 134 & 148 & \textbf{144} & 5.384 & 5.539 & 5.520 & \textbf{5.481} \\
+Beklemenin zamandaki payı (\%) & 0,10 & 0,15 & 0,10 & \textbf{0,12} & 0,15 & 0,15 & 0,14 & \textbf{0,15} \\
+Ortalama doluluk (kapasite 6 / 20) & 2,5 & 3,7 & 4,1 & \textbf{3,4} & 12,8 & 14,8 & 14,8 & \textbf{14,1} \\
+Kilitlenme sıklığı (koşu başına) & 0 & 0 & 0 & \textbf{0} & 0 & 0 & 0 & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Üretilen öğelerin tamamına yakını tüketilmiştir; aradaki birkaç öğe kapanış anında tamponda kalanlardır. Beklemenin zamandaki payı çok düşüktür (\%0,12), yani bu yükte senkronizasyonun maliyeti ihmal edilebilir düzeydedir. Verimin ideal değer olan 200~öğe/sn'nin altında kalması zamanlayıcı gecikmesinden kaynaklanır.
+
+\subsection{Deney 2: Yüksek yük}
+Aynı işlem süreleriyle iş parçacığı sayısı beş katına, tampon kapasitesi 20'ye çıkarılmıştır. Verim Deney~1'in 5,0 katına çıkmıştır, yani sistem neredeyse doğrusal ölçeklenmiştir. Kilit çekişmesi ise beklendiği gibi büyümüştür: bloke olma sayısı yaklaşık 140 iken 5.500 olmuş, ortalama süresi 0,09~ms'den 0,20~ms'ye çıkmıştır. Buna rağmen beklemenin zamandaki payı düşük kalmıştır (\%0,15), çünkü kritik bölge 10~ms'lik işlem süresinin yanında çok kısadır.
+
+\subsection{Deney 3: Kilitlenme}
+C3 hibriti A'dan B'ye, C4 hibriti B'den A'ya veri taşır. Deney iki modda çalıştırılmıştır: kilitlerin zıt sırada ve tutularak alındığı kilitlenme modu ile aynı düzenin normal modu (Tablo~\ref{tab:d3}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Deney 3 (kilitlenme) sonuçları}\label{tab:d3}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Metrik} & \textbf{Normal mod} & \textbf{Kilitlenme modu} \\
+\midrule
+Üretilen öğe & 16.376 & 3--6 \\
+Sistemden çıkan öğe & 16.366 & 1--2 \\
+Hibrit aktarımı & 7.645 & 1 \\
+Verim (öğe/sn) & 272,7 & $<$ 0,1 \\
+Ortalama bekleme süresi (ms) & 5,41 & sona ermedi \\
+Ortalama bloke olma süresi (ms) & 0,10 & sona ermedi \\
+Bekleme süresinin zamandaki payı (\%) & 17,8 & 33,3 \\
+Bloke olma süresinin zamandaki payı (\%) & 0,0 & 66,6 \\
+Ortalama doluluk, A / B (kapasite 5) & 4,1 / 4,4 & --- \\
+\textbf{Kilitlenme sıklığı (koşu başına)} & \textbf{0} & \textbf{1} \\
+Kilitlenmenin oluşma anı (sn) & --- & 0,10--0,11 \\
+İzleyicinin tespit anı (sn) & --- & 1,00 \\
+Tespit gecikmesi (ms) & --- & 889--900 \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}{\footnotesize Normal mod sütunu üç koşunun ortalaması, kilitlenme modu sütunu üç koşunun aralığıdır (pay satırları ortalamadır).\par}
+\end{table}
+
+Kilitlenme modunda sistem yaklaşık 0,1~saniye içinde durmuştur. C3, A kilidini tutarken B kilidini; C4, B kilidini tutarken A kilidini beklemiş ve döngü kapanmıştır. Diğer yedi iş parçacığı bu iki kilide ya da onların sağlayacağı veriye bağlı olduğu için peş peşe durmuş, 60~saniyede yalnızca 3--6 öğe üretilebilmiştir. İzleyici kilitlenmeyi her koşuda oluştuktan yaklaşık 900~ms sonra tespit etmiş, döngüyü ve etkilenen iş parçacıklarını doğru listelemiştir. Kilitlenme sıklığı koşu başına 1'dir: kilitlenme her koşuda oluşmuş, ilki sistemi kalıcı olarak durdurduğu için ikincisi görülmemiştir.
+
+Normal modda aynı bağlantılarla kilitlenme oluşmamıştır. Demek ki sorunun kaynağı veri akışının yönü değil, kilitlerin alınma biçimidir. Bu modda verimi toplam tüketim kapasitesi belirler: üç tüketici, dört üreticiye yetişemediği için tamponlar neredeyse sürekli doludur ve üreticiler yer bekler.
+
+\subsection{Deney 4: Darboğaz}\label{sec:d4}
+Yavaş üreticiler (50~ms), sayıca ve hızca üstün tüketicilerle (10~ms) eşleştirilmiştir (Tablo~\ref{tab:d4}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Deney 4 (darboğaz) sonuçları}\label{tab:d4}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Metrik} & \textbf{Koşu 1} & \textbf{Koşu 2} & \textbf{Koşu 3} & \textbf{Ortalama} \\
+\midrule
+Üretilen öğe & 4.700 & 4.705 & 4.703 & \textbf{4.703} \\
+Tüketilen öğe & 4.700 & 4.705 & 4.703 & \textbf{4.703} \\
+Verim (öğe/sn) & 78,3 & 78,4 & 78,3 & \textbf{78,3} \\
+Ortalama bekleme süresi (ms) & 117,98 & 117,10 & 117,98 & \textbf{117,69} \\
+Bekleme sayısı & 4.645 & 4.681 & 4.647 & \textbf{4.658} \\
+Ortalama bloke olma süresi (ms) & 0,08 & 0,09 & 0,07 & \textbf{0,08} \\
+Bloke olma sayısı & 68 & 82 & 69 & \textbf{73} \\
+Beklemenin zamandaki payı (\%) & 65,22 & 65,20 & 65,22 & \textbf{65,21} \\
+Ortalama doluluk (kapasite 5) & 0,0 & 0,0 & 0,0 & \textbf{0,0} \\
+Kilitlenme sıklığı (koşu başına) & 0 & 0 & 0 & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Verimi yalnızca üreticiler belirlemektedir. Dört üretici saniyede en çok 80 öğe üretebilirken on tüketicinin kapasitesi 1.000 öğedir. Tampon hemen her örnekte boştur ve bir tüketici her öğe için ortalama 118~ms beklemektedir. İzleyicinin çekişme özeti de darboğazı açıkça gösterir: A'nın dolu yuvaları yaklaşık 4.700 kez, kilidi ise yalnızca 73 kez beklenmiştir; on tüketicinin hepsinin aynı anda veri beklediği de olmuştur. Bu uzun beklemeler kilitlenme sayılmamıştır; izleyici, üreticiler çalıştığı için durumu doğru biçimde olağan bekleme saymıştır.
+
+\subsection{Deney 5: Döngüsel bağımlılık}
+Veri A'dan B'ye, B'den yeniden A'ya akar; sistemden çıkış yalnızca A'yı tüketen iki iş parçacığı üzerindendir. Bu deney de iki modda çalıştırılmıştır (Tablo~\ref{tab:d5}; sütunlar Tablo~\ref{tab:d3}'daki gibidir).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Deney 5 (döngüsel bağımlılık) sonuçları}\label{tab:d5}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Metrik} & \textbf{Normal mod} & \textbf{Kilitlenme modu} \\
+\midrule
+Üretilen öğe & 1.190 & 3--4 \\
+Sistemden çıkan öğe & 1.189 & 0--1 \\
+Hibrit aktarımı & 2.386 & 1--2 \\
+Verim (öğe/sn) & 19,8 & $<$ 0,1 \\
+Ortalama bekleme süresi (ms) & 157,02 & sona ermedi \\
+Ortalama bloke olma süresi (ms) & 0,05 & sona ermedi \\
+Bekleme süresinin zamandaki payı (\%) & 77,8 & 58,4 \\
+Bloke olma süresinin zamandaki payı (\%) & 0,0 & 41,6 \\
+Ortalama doluluk, A / B (kapasite 5) & 0,0 / 0,0 & --- \\
+\textbf{Kilitlenme sıklığı (koşu başına)} & \textbf{0} & \textbf{1} \\
+Kilitlenmenin oluşma anı (sn) & --- & 0,20 \\
+İzleyicinin tespit anı (sn) & --- & 1,00 \\
+Tespit gecikmesi (ms) & --- & 798--800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Normal modda döngüsel veri akışına rağmen kilitlenme görülmemiştir. Bir öğe sistemden çıkmadan önce tamponlar arasında ortalama 2,0 kez taşınmıştır. A'yı okuyan dört iş parçacığının ikisi hibrit, ikisi tüketici olduğundan, öğeler eşit paylaşıldığında beklenen değer de 2'dir. Öğeyi semaforun o an uyandırdığı iş parçacığı aldığı için paylaşım her zaman dengeli olmaz; ek koşularda 1,3'e kadar inen değerler de görülmüştür. Yük çok düşük olduğundan iş parçacıkları çoğunlukla veri bekler.
+
+Kilitlenme modunda ise A'dan B'ye çalışan hibritler ile B'den A'ya çalışanlar kilitleri zıt sırada istediğinden sistem üç koşuda da 0,2~saniyede kilitlenmiştir. Döngü, zıt yönlü iki hibrit kilitlerini aynı anda tuttuğunda kapandığı için bu an değişebilir; Debian'daki bir koşuda 1,3~saniyeyi bulmuştur. Döngüsel veri akışı tek başına kilitlenme demek değildir, ancak yanlış kilit sırasıyla birleştiğinde her koşuda kilitlenmeye yol açmıştır.
+
+\subsection{Terminal görüntüleri}
+Şekil~\ref{fig:terminal}, Deney~3'ün kilitlenme modunda çalışırken alınmış terminal görüntüsüdür. Üst satırlarda iş parçacıklarının olağan akışı, altta ise izleyicinin kilitlenmeyi tespit ettiği an görülür. Şekil~\ref{fig:ozet}, programın bitişte yazdığı özetleri karşılaştırır. Görüntüler tablolardakilerden ayrı koşulara ait olduğu için değerler biraz farklıdır. Bütün deneylerin görüntüleri, raporun yanındaki ``screenshots'' klasöründedir.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{screenshots/exp3-deadlock-run.png}
+\caption{Deney 3 kilitlenme modunda çalışırken: izleyici döngüyü bulur ve kaydeder}\label{fig:terminal}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.492\textwidth]{screenshots/exp1-summary.png}\hfill
+\includegraphics[width=0.492\textwidth]{screenshots/exp3-deadlock-summary.png}
+\caption{Program bittiğinde yazılan özetler: solda Deney 1, sağda Deney 3 (kilitlenme modu)}\label{fig:ozet}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Performans Değerlendirmesi}
+% ---------------------------------------------------------------------------
+\subsection{Darboğaz analizi}\label{sec:darbogaz}
+İşlem süreleri bilindiği için her deneyin ulaşabileceği ideal hız önceden hesaplanabilir: 10~ms'lik işlem yapan bir iş parçacığı saniyede en çok 100 öğe işler ve sistemin hızı, toplam üretim ile toplam tüketim kapasitesinden küçük olanı aşamaz. Tablo~\ref{tab:model} bu basit modeli ölçümlerle karşılaştırır.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{İdeal ve ölçülen verim (öğe/sn; kap.: kapasite)}\label{tab:model}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Deney} & \textbf{Üretim kap.} & \textbf{Tüketim kap.} & \textbf{İdeal} & \textbf{Ölçülen} & \textbf{Fark (\%)} \\
+\midrule
+1. Düşük yük & 200 & 200 & 200 & 180,7 & $-$9,7 \\
+2. Yüksek yük & 1.000 & 1.000 & 1.000 & 910,2 & $-$9,0 \\
+3. Kilitlenme (normal) & 400 & 300 & 300 & 272,7 & $-$9,1 \\
+4. Darboğaz & 80 & 1.000 & 80 & 78,3 & $-$2,1 \\
+5. Döngüsel bağımlılık (normal) & 20 & 200 & 20 & 19,8 & $-$1,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ölçülen verim beş deneyde de yavaş tarafın kapasitesini \%1,0--9,7 farkla izler. Farkın nedeni senkronizasyon değildir: Deney~1 ve 2'nin zaman damgalarına göre 10~ms'lik uyku yaklaşık 11~ms sürmekte, kilit, semafor ve kayıt işlemleri ise döngü başına yaklaşık 0,1~ms almaktadır. Demek ki kilitlenme olmadığı sürece verimi senkronizasyonun maliyeti değil, yavaş tarafın işlem kapasitesi belirler.
+
+\subsection{İş parçacığı zamanının dağılımı}
+Şekil~\ref{fig:dagilim}, verimi ve iş parçacıklarının zamanını nerede geçirdiğini birlikte gösterir. Deney~1 ve 2'de beklemeler görünmeyecek kadar azdır. Deney~3'ün normal modunda üreticiler dolu tamponu, Deney~4 ve 5'te okuyan iş parçacıkları boş tamponu bekler. Kilitlenmesiz koşuların hiçbirinde bloke olma süresinin payı \%0,1'e ulaşmaz. Kilitlenme modunda ise neredeyse hiç iş yapılmaz; bloke olma süresinin payı Deney~3'te \%67, Deney~5'te \%42 olur. Dolayısıyla bu payın belirgin biçimde artması, bu sistemde kilitlenmenin açık bir işaretidir.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=hiz, width=6.4cm, height=5.4cm, xbar, bar width=7.5pt,
+  xmin=0, xmax=1150, enlarge y limits=0.09,
+  symbolic y coords={D5K,D5N,D4,D3K,D3N,D2,D1}, ytick=data,
+  yticklabels={Deney 5 (kilitlenme),Deney 5 (normal),Deney 4,Deney 3 (kilitlenme),Deney 3 (normal),Deney 2,Deney 1},
+  xlabel={öğe/sn}, title={Verim},
+  title style={font=\small\bfseries}, tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  axis line style={draw=black!35}, axis x line*=bottom, axis y line*=left, ytick style={draw=none}, xtick style={draw=black!35},
+  xmajorgrids, grid style={draw=black!10}, xtick={0,300,600,900},
+  nodes near coords, nodes near coords style={font=\footnotesize, text=black!85, anchor=west},
+  point meta=explicit symbolic
+]
+\addplot[fill=mavi, draw=none] coordinates {(0.01,D5K) [{$\approx 0$}] (19.81,D5N) [{19,8}] (78.33,D4) [{78,3}] (0.03,D3K) [{$\approx 0$}] (272.72,D3N) [{273}] (910.19,D2) [{910}] (180.69,D1) [{181}]};
+\end{axis}
+\begin{axis}[
+  name=pay, at={(hiz.east)}, anchor=west, xshift=8mm, width=8.2cm, height=5.4cm,
+  xbar stacked, axis on top, bar width=7.5pt, xmin=0, xmax=100, enlarge y limits=0.09,
+  symbolic y coords={D5K,D5N,D4,D3K,D3N,D2,D1}, ytick=data, yticklabels={},
+  xlabel={toplam iş parçacığı zamanı (\%)}, title={Zamanın dağılımı},
+  title style={font=\small\bfseries}, tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  axis line style={draw=black!35}, axis x line*=bottom, axis y line*=left, ytick style={draw=none}, xtick style={draw=black!35},
+  xtick={0,25,50,75,100}
+]
+\addplot[fill=turuncu, draw=white, line width=0.8pt] coordinates {(41.55,D5K) (0.00,D5N) (0.00,D4) (66.61,D3K) (0.01,D3N) (0.09,D2) (0.01,D1)};
+\addplot[fill=mavi, draw=white, line width=0.8pt] coordinates {(58.36,D5K) (77.80,D5N) (65.21,D4) (33.32,D3K) (17.78,D3N) (0.05,D2) (0.11,D1)};
+\addplot[fill=acikgri, draw=white, line width=0.8pt] coordinates {(0.09,D5K) (22.20,D5N) (34.79,D4) (0.07,D3K) (82.21,D3N) (99.85,D2) (99.88,D1)};
+\end{axis}
+\newcommand{\kutu}[1]{\textcolor{#1}{\rule[-0.02cm]{0.26cm}{0.2cm}}\hspace{0.1cm}}
+\node[anchor=north, font=\footnotesize, inner sep=0pt] at ($(pay.south)+(0,-1.2)$)
+  {\kutu{turuncu}bloke olma\hspace{0.4cm}\kutu{mavi}bekleme\hspace{0.4cm}\kutu{acikgri}işlem};
+\end{tikzpicture}
+\caption{Deneylere göre verim ve iş parçacığı zamanının dağılımı (üç koşunun ortalaması)}\label{fig:dagilim}
+\end{figure}
+
+\subsection{İzleyicinin etkisi}\label{sec:etki}
+İzleyicinin sistemi yavaşlatıp yavaşlatmadığını görmek için Deney~1 ve 2, izleyici olan ve olmayan sürümlerle eş zamanlı olarak üçer kez çalıştırılmıştır. Saniyedeki toplam işlem sayısı (üretim ve tüketim) izleyicisiz sürümde 358,3 ve 1.815,1, izleyicili sürümde 358,1 ve 1.813,7 olarak ölçülmüştür. Eş zamanlı çiftler arasındaki fark en çok \%0,2 iken aynı sürümün kendi koşuları arasındaki fark \%3,1 değerine ulaşmaktadır; yani izleyicinin verime ölçülebilir bir etkisi yoktur. En yoğun deneyde bile işlemci kullanımı tek bir çekirdeğin yaklaşık \%10 kadarıdır.
+
+\subsection{Farklı derleyici ve dağıtımlar}
+Program üç Linux dağıtımında GCC ve Clang ile uyarısız derlenmiş, bütün deneyler her birinde 60'ar saniye tekrarlanmıştır (Tablo~\ref{tab:ortam}). Alpine, diğerlerinden farklı bir C kütüphanesi (musl) kullanır. Kilitlenme sıklığı bütün ortamlarda aynıdır, verimler arasındaki fark ise \%1 değerini aşmaz. Bu karşılaştırmada bütün ortamlar aynı anda çalıştırılmıştır; farklı zamanlarda çalıştırıldıkları bir önceki turda fark yaklaşık \%2 olmuştur ve bu, aynı sürümün kendi koşuları arasındaki farkı aşmaz (Bölüm~\ref{sec:etki}). Debian koşuları öykünme (emülasyon) altında x86-64 mimarisinde de yinelenmiş, kilitlenme sıklığı yine aynı çıkmıştır. İzleyici, 5~ms'lik tarama aralığı ve aşırı işlemci yüküyle de sınanmış, kilitlenmesi mümkün olmayan iki düzendeki 24 koşunun hiçbirinde yanlış alarm vermemiştir.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Farklı ortamlarda normal mod verimi (öğe/sn) ve kilitlenme sıklığı}\label{tab:ortam}
+\begin{tabular}{@{}llrrrrrc@{}}
+\toprule
+\textbf{Dağıtım} & \textbf{Derleyici} & \textbf{D1} & \textbf{D2} & \textbf{D3} & \textbf{D4} & \textbf{D5} & \textbf{Sıklık (normal / kilitlenme)} \\
+\midrule
+Ubuntu 24.04 & GCC 13.3 & 180,7 & 910,2 & 272,7 & 78,3 & 19,8 & 0 / 1 \\
+Ubuntu 24.04 & Clang 18.1 & 180,9 & 910,9 & 272,3 & 78,3 & 19,8 & 0 / 1 \\
+Debian 13 & GCC 14.2 & 180,6 & 910,0 & 272,9 & 78,3 & 19,8 & 0 / 1 \\
+Debian 13 & Clang 19.1 & 180,9 & 911,9 & 272,3 & 78,2 & 19,8 & 0 / 1 \\
+Alpine 3.22 & GCC 14.2 & 181,1 & 909,4 & 272,1 & 78,3 & 19,8 & 0 / 1 \\
+Alpine 3.22 & Clang 20.1 & 180,9 & 910,4 & 272,2 & 78,3 & 19,8 & 0 / 1 \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}{\footnotesize Ubuntu/GCC satırı üç koşunun ortalaması, diğer satırlar tek koşudur.\par}
+\end{table}
+
+\subsection{Sınırlılıklar}
+\begin{itemize}
+\item \textbf{Çok küçük tamponlarda yuva kaynaklı kilitlenme.} Normal modda hibrit, girişten yuva ayırdıktan sonra çıkışta yer bekler; bu da semafor düzeyinde bir ``tut ve bekle'' durumudur. Her iki yönde çalışan hibrit sayısı tampon kapasitesine ulaşırsa bütün yuvalar ayrılmış kalabilir. Birer yuvalı iki tamponla yapılan ek denemede bu kilitlenme gözlenmiş ve izleyici tarafından yakalanmıştır. Beş deneyin hiçbirinde bu koşul oluşmaz.
+\item \textbf{Yalnızca tespit.} Sistem kilitlenmeyi bildirir, ancak iş parçacıklarını kurtarmaz.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Sonuç}
+% ---------------------------------------------------------------------------
+Bu çalışmada semafor ve kilitlerle senkronize edilen, yapılandırılabilir bir üretici--tüketici simülasyonu ve onu çalışma anında izleyen bir kilitlenme tespit sistemi geliştirilmiştir. Başlıca sonuçlar şunlardır:
+\begin{itemize}
+\item Semafor ve kilitlerin doğru sırayla kullanıldığı normal modda sistem, 20 iş parçacığına kadar neredeyse doğrusal ölçeklenmiş; verimi senkronizasyon değil, yavaş tarafın kapasitesi belirlemiştir.
+\item Kilitlerin zıt sırada ve tutularak alınması, sistemi bütün koşularda ilk iki saniye içinde tamamen durdurmuştur. Aynı bağlantılar, iki kilit birden tutulmadığında kilitlenmeden çalışmıştır.
+\item Bekleme grafiğine dayalı izleyici, kilitlenme modunda döngüyü her koşuda bir saniyeden kısa sürede bulmuş, diğer koşularda yanlış alarm vermemiş ve sistemi ölçülebilir biçimde yavaşlatmamıştır.
+\end{itemize}
+Gelecekte izleyici, döngüdeki bir iş parçacığının kaynaklarını geri aldırarak sistemi kurtarabilir; hibritlerin yuva ayırma düzeni de küçük tamponlarda kilitlenmeyecek biçimde değiştirilebilir.
+
+% ---------------------------------------------------------------------------
+\begin{thebibliography}{9}\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{silberschatz} A.~Silberschatz, P.~B.~Galvin ve G.~Gagne, \emph{Operating System Concepts}, 10.~baskı, Wiley, 2018.
+\bibitem{posix} IEEE ve The Open Group, \emph{IEEE Std 1003.1-2017 (POSIX.1-2017)}, 2018.
+\bibitem{coffman} E.~G.~Coffman, M.~J.~Elphick ve A.~Shoshani, ``System Deadlocks'', \emph{ACM Computing Surveys}, 3(2), s.~67--78, 1971.
+\bibitem{holt} R.~C.~Holt, ``Some Deadlock Properties of Computer Systems'', \emph{ACM Computing Surveys}, 4(3), s.~179--196, 1972.
+\end{thebibliography}
+
+\end{document}

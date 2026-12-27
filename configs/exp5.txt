@@ -1,0 +1,48 @@
+# Deney 5 - Döngüsel bağımlılık
+# 2 üretici (100 ms, A), 2 tüketici (A -> B), 6 tüketici (B -> A), 2 tüketici (A)
+# Tüm tüketiciler 10 ms, A[5], B[5]
+#
+# Veri akışı döngüseldir: A -> B -> A. Sistemden çıkış yalnızca C9 ve C10 üzerinden.
+# Çalıştırma: ./producer_consumer configs/exp5.txt
+# (--deadlock eklenirse zıt yönlü aktarımlar kilitleri zıt sırada alır ve kilitlenir.)
+
+# Tamponlar
+A[5]
+B[5]
+
+# Üreticiler
+P1>A
+P2>A
+
+# A'dan alıp B'ye yazan tüketiciler
+A>C1>B
+A>C2>B
+
+# B'den alıp A'ya yazan tüketiciler
+B>C3>A
+B>C4>A
+B>C5>A
+B>C6>A
+B>C7>A
+B>C8>A
+
+# Yalnızca A'dan tüketenler
+A>C9
+A>C10
+
+# İşlem süreleri (ms)
+P1:100
+P2:100
+C1:10
+C2:10
+C3:10
+C4:10
+C5:10
+C6:10
+C7:10
+C8:10
+C9:10
+C10:10
+
+# Simülasyon süresi (sn)
+t:60

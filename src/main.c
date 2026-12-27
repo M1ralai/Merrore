@@ -26,6 +26,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "deadlock.h"
 #include "threads.h"
 
 /* Sinyal yakalayıcının erişebilmesi için kontrol yapısı global tutulur */
@@ -106,6 +107,7 @@ int sim_sleep_ms(const SimulationControl *ctrl, int ms) {
 int sync_wait_semaphore(ThreadArgs *args, Buffer *buf, int wait_for_space) {
     const char *tid = args->cfg->id;
     sem_t *sem      = wait_for_space ? &buf->empty : &buf->full;
+    ResourceKind res = wait_for_space ? RES_EMPTY_SLOT : RES_FULL_SLOT;
     double start, waited;
 
     if (sim_should_stop(args->ctrl)) {
@@ -114,6 +116,7 @@ int sync_wait_semaphore(ThreadArgs *args, Buffer *buf, int wait_for_space) {
 
     /* Hızlı yol: beklemeden yuva alınabiliyorsa bekleme sayılmaz */
     if (sem_trywait(sem) == 0) {
+        deadlock_on_acquire(args->cfg, buf, res);
         goto acquired;
     }
     if (errno != EAGAIN && errno != EINTR) {
@@ -126,6 +129,7 @@ int sync_wait_semaphore(ThreadArgs *args, Buffer *buf, int wait_for_space) {
 
     /* Yavaş yol: periyodik zaman aşımlı bekleme -> durdurma bayrağına duyarlı */
     start = sim_now_ms();
+    deadlock_on_wait(args->cfg, buf, res);
     for (;;) {
         struct timespec ts;
 
@@ -134,6 +138,7 @@ int sync_wait_semaphore(ThreadArgs *args, Buffer *buf, int wait_for_space) {
             args->stats.wait_events++;
             args->stats.wait_time_ms += waited;
             metrics_record_wait(args->metrics, (BufferId)buf->name, wait_for_space, waited);
+            deadlock_on_cancel(args->cfg);
             return -1;
         }
 
@@ -143,11 +148,13 @@ int sync_wait_semaphore(ThreadArgs *args, Buffer *buf, int wait_for_space) {
         }
         if (errno != ETIMEDOUT && errno != EINTR) {
             LOG_ERROR(tid, "sem_timedwait hatasi: %s", strerror(errno));
+            deadlock_on_cancel(args->cfg);
             return -1;
         }
     }
 
     waited = sim_now_ms() - start;
+    deadlock_on_acquire(args->cfg, buf, res);
     args->stats.wait_events++;
     args->stats.wait_time_ms += waited;
     metrics_record_wait(args->metrics, (BufferId)buf->name, wait_for_space, waited);
@@ -174,6 +181,7 @@ int sync_lock_buffer(ThreadArgs *args, Buffer *buf, const Buffer *held) {
     /* Hızlı yol: kilit boştaysa bloke olmadan al */
     rc = pthread_mutex_trylock(&buf->mutex);
     if (rc == 0) {
+        deadlock_on_acquire(args->cfg, buf, RES_LOCK);
         LOG_INFO(tid, "Buffer %c kilidi alindi", buf->name);
         return 0;
     }
@@ -184,6 +192,7 @@ int sync_lock_buffer(ThreadArgs *args, Buffer *buf, const Buffer *held) {
 
     /* Yavaş yol: kilit başka bir thread'de -> bloke olduk, süreyi ölç */
     start = sim_now_ms();
+    deadlock_on_wait(args->cfg, buf, RES_LOCK);
     for (;;) {
         struct timespec ts;
         double elapsed;
@@ -194,6 +203,7 @@ int sync_lock_buffer(ThreadArgs *args, Buffer *buf, const Buffer *held) {
             args->stats.block_time_ms += blocked;
             LOG_INFO(tid, "Buffer %c kilit beklemesi durdurma nedeniyle iptal edildi (%.1f ms)",
                      buf->name, blocked);
+            deadlock_on_cancel(args->cfg);
             return -1;
         }
 
@@ -204,6 +214,7 @@ int sync_lock_buffer(ThreadArgs *args, Buffer *buf, const Buffer *held) {
         }
         if (rc != ETIMEDOUT && rc != EINTR) {
             LOG_ERROR(tid, "pthread_mutex_timedlock hatasi: %s", strerror(rc));
+            deadlock_on_cancel(args->cfg);
             return -1;
         }
 
@@ -219,6 +230,7 @@ int sync_lock_buffer(ThreadArgs *args, Buffer *buf, const Buffer *held) {
     }
 
     blocked = sim_now_ms() - start;
+    deadlock_on_acquire(args->cfg, buf, RES_LOCK);
     args->stats.block_events++;
     args->stats.block_time_ms += blocked;
     LOG_INFO(tid, "Buffer %c kilidi alindi (%.1f ms bloke kalindi)", buf->name, blocked);
@@ -226,6 +238,7 @@ int sync_lock_buffer(ThreadArgs *args, Buffer *buf, const Buffer *held) {
 }
 
 void sync_unlock_buffer(ThreadArgs *args, Buffer *buf) {
+    deadlock_on_release(args->cfg, buf);
     pthread_mutex_unlock(&buf->mutex);
     LOG_INFO(args->cfg->id, "Buffer %c kilidi birakildi", buf->name);
 }
@@ -530,6 +543,12 @@ int main(int argc, char *argv[]) {
     LOG_INFO("MAIN", "Simulasyon basliyor: %zu thread, %d sn, mod: %s",
              cfg.thread_count, cfg.duration_sec, deadlock_mode ? "DEADLOCK" : "NORMAL");
 
+    if (deadlock_start(&cfg, &g_ctrl) != 0) {
+        fprintf(stderr, "Hata: deadlock izleyicisi baslatilamadi.\n");
+        exit_code = EXIT_FAILURE;
+        goto cleanup;
+    }
+
     /* ---------------- 5) İş parçacıklarını başlat ---------------- */
     metrics_start(&metrics);
     for (i = 0; i < cfg.thread_count; i++) {
@@ -590,10 +609,12 @@ int main(int argc, char *argv[]) {
         }
     }
     metrics_stop(&metrics);
+    deadlock_stop();
 
     /* ---------------- 8) Performans özeti ---------------- */
     metrics_print_summary(&metrics);
     print_performance_summary(&cfg, targs, started, &metrics, &buf_a, &buf_b);
+    deadlock_print_summary();
 
 cleanup:
     free(targs);
